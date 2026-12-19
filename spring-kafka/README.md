@@ -109,7 +109,7 @@ java -jar spring-kafka/inventory/target/inventory-example.jar --spring.kafka.boo
 ```sh
 docker exec -i redelivery-kafka /opt/kafka/bin/kafka-console-producer.sh \
   --bootstrap-server localhost:9092 --topic redelivery.inventory.v1 \
-  --property parse.key=true --property 'key.separator=|' <<'EVENTS'
+  --reader-property parse.key=true --reader-property 'key.separator=|' <<'EVENTS'
 BOLT|{"id":"shipment-1","delta":12}
 BOLT|{"id":"shipment-1","delta":12}
 BOLT|{"id":"shipment-1","delta":99}
@@ -122,7 +122,7 @@ Expect two applied movements and one ignored duplicate in the consumer logs. Rea
 ```sh
 docker exec redelivery-kafka /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server localhost:9092 --topic redelivery.inventory.v1.dlt \
-  --from-beginning --max-messages 1 --timeout-ms 15000 --property print.key=true
+  --from-beginning --max-messages 1 --timeout-ms 15000 --formatter-property print.key=true
 ```
 
 Stop the consumer with Ctrl+C. Run `docker stop redelivery-kafka` to stop the disposable broker. The local database at `data/redelivery-inventory.mv.db` survives a restart.

@@ -45,7 +45,7 @@ wait_for_log() {
 wait_for_log "partitions assigned:"
 docker exec -i "$broker" /opt/kafka/bin/kafka-console-producer.sh \
     --bootstrap-server localhost:9092 --topic redelivery.inventory.v1 \
-    --property parse.key=true --property 'key.separator=|' <<'EVENTS'
+    --reader-property parse.key=true --reader-property 'key.separator=|' <<'EVENTS'
 BOLT|{"id":"shipment-1","delta":12}
 BOLT|{"id":"shipment-1","delta":12}
 BOLT|{"id":"shipment-1","delta":99}
@@ -59,7 +59,7 @@ grep -F "Applied movement sale-2 for BOLT" consumer.log
 [[ $(grep -Fc "Applied movement shipment-1 for BOLT" consumer.log) == 1 ]]
 rejected=$(docker exec "$broker" /opt/kafka/bin/kafka-console-consumer.sh \
     --bootstrap-server localhost:9092 --topic redelivery.inventory.v1.dlt \
-    --from-beginning --max-messages 1 --timeout-ms 15000 --property print.key=true)
+    --from-beginning --max-messages 1 --timeout-ms 15000 --formatter-property print.key=true)
 printf 'Dead letter: %s\n' "$rejected"
 [[ "$rejected" == $'BOLT\t{"id":"shipment-1","delta":99}' ]]
 echo "Packaged consumer verified."
