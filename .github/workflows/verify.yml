@@ -42,3 +42,7 @@ jobs:
           path: spring-kafka/inventory/target/inventory-replay.html
           if-no-files-found: error
           retention-days: 7
+      - name: Exercise the packaged inventory consumer with Kafka
+        if: runner.os == 'Linux'
+        timeout-minutes: 4
+        run: bash spring-kafka/smoke.sh

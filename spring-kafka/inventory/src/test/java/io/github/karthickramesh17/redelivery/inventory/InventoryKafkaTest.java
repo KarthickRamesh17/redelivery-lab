@@ -61,6 +61,7 @@ class InventoryKafkaTest {
 
     static final class FaultProbe extends StockLedger {
         private final List<Boolean> persisted = new CopyOnWriteArrayList<>();
+        private final AtomicInteger conflicts = new AtomicInteger();
         private final AtomicInteger unavailable = new AtomicInteger();
 
         FaultProbe(JdbcTemplate jdbc) { super(jdbc); }
@@ -71,6 +72,7 @@ class InventoryKafkaTest {
                 unavailable.incrementAndGet();
                 throw new IllegalStateException("Test database outage before write");
             }
+            if (movement.sku().equals("SPRING") && movement.delta() == 99) conflicts.incrementAndGet();
             boolean inserted = super.apply(movement);
             if (movement.sku().equals("RETRY")) {
                 // The insert already committed. The listener has not returned to Kafka yet.
@@ -112,6 +114,7 @@ class InventoryKafkaTest {
         long end = send(1, "SPRING", "{\"id\":\"sale-5\",\"delta\":-1}");
         awaitCommit(1, end);
 
+        assertEquals(1, ledger.conflicts.get());
         assertEquals(3, ledger.unavailable.get());
         assertEquals(new Stock(0, 0), ledger.stock("BROKEN"));
         assertEquals(new Stock(0, 0), ledger.stock("UNAVAILABLE"));

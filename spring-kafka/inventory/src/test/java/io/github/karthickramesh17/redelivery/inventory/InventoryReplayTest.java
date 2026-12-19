@@ -12,6 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -19,7 +20,6 @@ import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
-import org.springframework.core.io.ClassPathResource;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -28,6 +28,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static io.github.karthickramesh17.redelivery.inventory.InventoryApplication.TOPIC;
 import static org.junit.jupiter.api.Assertions.*;
@@ -52,7 +56,12 @@ class InventoryReplayTest {
         if (db != null) db.shutdown();
     }
 
-    private record Balance(Stock bolts, Stock nuts) {}
+    private record Balance(Stock bolts, Stock nuts) {
+        @Override public String toString() {
+            return "Bolts %d (%d moves) · Nuts %d (%d moves)".formatted(
+                    bolts.quantity(), bolts.movements(), nuts.quantity(), nuts.movements());
+        }
+    }
 
     private static ConsumerRecord<String, String> event(String sku, long offset, String id, int delta) {
         String json = "{\"id\":\"%s\",\"delta\":%d}".formatted(id, delta);
@@ -112,6 +121,22 @@ class InventoryReplayTest {
         assertThrows(IllegalStateException.class, () -> plan.checkInTransaction(transactions,
                 listener::receive, () -> { throw new IllegalStateException("probe failed"); }, new Stock(4, 2)));
         assertEquals(new Stock(5, 1), ledger.stock("BOLT"));
+    }
+
+    @Test
+    void concurrentCopiesOfOneMovementInsertASingleRow() throws Exception {
+        var start = new CyclicBarrier(2);
+        var movement = new Movement("BOLT", "delivery-1", 12);
+        Callable<Boolean> apply = () -> {
+            start.await(5, TimeUnit.SECONDS);
+            return ledger.apply(movement);
+        };
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var a = pool.submit(apply);
+            var b = pool.submit(apply);
+            assertNotEquals(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS));
+        }
+        assertEquals(new Stock(12, 1), ledger.stock("BOLT"));
     }
 
     @Test

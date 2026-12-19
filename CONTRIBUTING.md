@@ -13,13 +13,14 @@ A useful first contribution is a small trace that catches a real bug. Please use
 
 - Keep the core synchronous, deterministic and free of runtime dependencies.
 - Add a regression check to [Checks.java](src/test/java/io/github/karthickramesh17/redelivery/Checks.java). For a fix, confirm it fails before the change.
-- Run `java Build.java` and both examples in the README. Keep tests independent of network services, real queues and clocks.
+- Run `java Build.java` and both core demos in the README. Keep the core independent of network services, queues and clocks.
+- For Spring or Kafka changes, run `mvn install` at the root and `mvn -f spring-kafka/pom.xml verify`. Broker tests must use the disposable embedded cluster and isolated data. Assert observable outcomes and consumer group offsets with a deadline. Avoid fixed sleeps.
 - Describe the user-visible change and any trade-offs in your pull request. Please keep unrelated changes separate.
 
 ## Ideas to explore
 
-- Add a small inventory example that checks separate state for two product IDs.
-- Design an opt-in schedule for retrying only a suffix of a batch. Explain which current schedules miss the failure and keep the number of extra schedules bounded.
+- Add a consumer example that records events with an outbox and checks pending notifications.
+- Explore partition-aware retries that respect separate checkpoints for each partition. Keep the extra schedules bounded and explain which failures they cover.
 - Add an exporter for JUnit XML with correct escaping and a regression test for a handler that throws.
 
 Contributions use the [MIT license](LICENSE).

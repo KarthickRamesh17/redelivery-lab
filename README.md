@@ -4,11 +4,19 @@
 
 Redelivery Lab runs a short list of events through a Java handler in different delivery orders. It starts each run with an isolated fixture and compares the final state and any effects you choose to count against one explicit expectation. A failure gives you the exact event sequence to reproduce.
 
-Java 21 · No runtime dependencies · Works offline · [MIT](LICENSE)
+Java 21 · Dependency-free core · [Spring Boot + Kafka](spring-kafka/) · [MIT](LICENSE)
+
+## Pick a starting point
+
+| What you want to test | Start here |
+| --- | --- |
+| A synchronous Java handler, without Maven or a broker | [Run the core demo](#run-the-demo) |
+| A Spring listener with real database writes | [Replay records in isolated transactions](spring-kafka/#test-a-spring-listener) |
+| Kafka offset commits, retries and dead-letter recovery | [Run the embedded broker tests](spring-kafka/#run-the-tests) |
 
 ## Run the demo
 
-Use a JDK 21 or newer from the project root. The first command compiles the sources, runs the test suite and builds the JAR. The demo uses fictional orders and counts emails in memory.
+Use a JDK 21 or newer from the project root. The first command compiles the core, runs the offline checks and builds the JAR. The demo uses fictional orders and counts emails in memory.
 
 ```sh
 java Build.java
@@ -64,23 +72,32 @@ public class PointsCheck {
 
 To reproduce a bug, remove the `if (seen.add(event.id()))` guard. The first failing order is `[1, 1, 2]` and the balance becomes 45.
 
-### Connect a Spring service
+### Test Spring Boot and Kafka
 
-Pass a fixture factory that constructs a **fresh** service with an in-memory repository and recording gateway. The handler can delegate to the same synchronous service method as your listener. Observe a record such as `new Outcome(repository.status(), gateway.sentCount())`. A final row alone can hide duplicate emails. Avoid sharing a singleton, database or outbound client between runs.
+The optional [Spring Kafka adapter and inventory app](spring-kafka/) use the same replay engine. An example listener applies stock adjustments, rejects conflicting movement IDs and handles a failure between a database write and a Kafka offset commit. Run both commands at the repository root with Maven and JDK 21. The tests start their own broker and temporary databases.
+
+```sh
+mvn -B -ntp install
+mvn -B -ntp -f spring-kafka/pom.xml verify
+```
+
+Open `spring-kafka/inventory/target/inventory-replay.html` to compare the effects of counting every delivery versus recording each movement once.
 
 ### Choose the delivery guarantee
 
 | Plan | Schedules |
 | --- | --- |
 | `Replay.of(events)` | Original order, each possible placement of one repeated event after its first delivery, and one full batch replay. |
+| `.withBatchRetries()` | Also retries the remaining tail after a partial checkpoint, such as `[1, 2, 3, 4, 2, 3, 4]`. |
 | `.withReordering()` | Also swaps each adjacent pair in the original list and tries reverse order. |
 
 Positions start at 1. The order `[1, 2, 1]` delivers event 1 after event 2 as well as at the start. Schedules are deterministic. The default preserves the order of first deliveries. Use reordering only when the handler is expected to handle it.
 
-- **Input** accepts 1 to 32 non-null immutable events. A duplicate reuses the same object. The default generates `1 + n(n+1)/2` schedules plus a full batch replay when `n > 1`. Reordering adds `n-1` adjacent swaps and one reverse when `n > 2`.
+- **Input** accepts 1 to 32 non-null immutable events. A duplicate reuses the same object. The default generates `1 + n(n+1)/2` schedules plus a full batch replay when `n > 1`. Batch retries add `max(0, n-2)` more cases. Reordering adds `n-1` adjacent swaps and one reverse when `n > 2`.
 - **Observation** must return a non-null immutable value with meaningful equality. The expected value is independent of the original-order run, so a broken baseline fails too.
 - **Exceptions** thrown by the handler as `RuntimeException` stop that schedule. The report keeps the step and cause, then continues with a fresh fixture. Setup errors, observation errors and assertion failures propagate.
-- **Limits** include synchronous execution and one final observation per schedule. This checks selected sequences. It does not model concurrent writes, crashes, timing, broker acknowledgements or every permutation. The demo's in-memory set is for testing. Durable idempotency across process restarts needs application-specific storage and atomicity.
+- **Cleanup** is optional. Pass a fifth argument to `check` to release each fixture after the snapshot or failure. A cleanup error stops replay.
+- **Core limits** include synchronous execution and one final observation per schedule. This checks selected sequences. It does not model concurrent writes, crashes, timing, broker acknowledgements or every permutation. The demo's in-memory set is for testing. Durable idempotency across process restarts needs application-specific storage and atomicity.
 
 ## Use the results
 
