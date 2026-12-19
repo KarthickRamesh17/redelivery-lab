@@ -1,0 +1,33 @@
+name: Verify
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile and run offline checks
+        run: java Build.java
+      - name: Smoke test both examples
+        run: |
+          java -jar build/redelivery-lab.jar --check guarded
+          java -cp build/redelivery-lab.jar examples/LoyaltyPoints.java
+      - name: Verify Maven packaging
+        if: runner.os == 'Linux'
+        run: |
+          mvn -B -ntp verify
+          java -jar target/redelivery-lab.jar --check guarded
