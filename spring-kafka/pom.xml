@@ -25,6 +25,7 @@
   </properties>
   <modules>
     <module>adapter</module>
+    <module>inventory</module>
   </modules>
   <build>
     <resources>

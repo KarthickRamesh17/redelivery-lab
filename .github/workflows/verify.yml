@@ -34,3 +34,11 @@ jobs:
       - name: Verify Spring Kafka integration
         if: runner.os == 'Linux'
         run: mvn -B -ntp -f spring-kafka/pom.xml verify
+      - name: Save the inventory replay comparison
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: inventory-replay
+          path: spring-kafka/inventory/target/inventory-replay.html
+          if-no-files-found: error
+          retention-days: 7
