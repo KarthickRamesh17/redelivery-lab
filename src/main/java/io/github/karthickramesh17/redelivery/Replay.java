@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
@@ -22,10 +23,12 @@ public final class Replay<E> {
 
     private final List<E> events;
     private final boolean reorder;
+    private final boolean batchRetries;
 
-    private Replay(List<E> events, boolean reorder) {
+    private Replay(List<E> events, boolean reorder, boolean batchRetries) {
         this.events = events;
         this.reorder = reorder;
+        this.batchRetries = batchRetries;
     }
 
     /**
@@ -40,7 +43,7 @@ public final class Replay<E> {
         if (events.isEmpty() || events.size() > MAX_EVENTS) {
             throw new IllegalArgumentException("Provide between 1 and " + MAX_EVENTS + " events");
         }
-        return new Replay<>(List.copyOf(events), false);
+        return new Replay<>(List.copyOf(events), false, false);
     }
 
     /**
@@ -49,7 +52,17 @@ public final class Replay<E> {
      * @return new plan leaving this plan unchanged
      */
     public Replay<E> withReordering() {
-        return new Replay<>(events, true);
+        return new Replay<>(events, true, batchRetries);
+    }
+
+    /**
+     * Replay each unfinished suffix after an initial pass. This models a batch whose
+     * effects were saved but whose checkpoint only covered the first few records.
+     * The default plan already retries the full batch and the very last record.
+     * @return new plan including the remaining distinct suffixes
+     */
+    public Replay<E> withBatchRetries() {
+        return new Replay<>(events, reorder, true);
     }
 
     /**
@@ -67,6 +80,26 @@ public final class Replay<E> {
      */
     public <F, S> Report<S> check(Supplier<F> fixture, BiConsumer<F, E> deliver,
                                   Function<F, S> observe, S expected) {
+        return check(fixture, deliver, observe, expected, ignored -> {});
+    }
+
+    /**
+     * As in {@link #check(Supplier, BiConsumer, Function, Object)}, with cleanup after
+     * every successfully allocated fixture, even when delivery or observation fails.
+     * A cleanup exception aborts the run because the next fixture might be contaminated.
+     *
+     * @param fixture fresh test instance
+     * @param deliver synchronous handler
+     * @param observe takes an immutable snapshot before cleanup
+     * @param expected required final snapshot
+     * @param cleanup releases the fixture or rolls back a test transaction
+     * @param <F> fixture type
+     * @param <S> snapshot type
+     * @return results in schedule order
+     */
+    public <F, S> Report<S> check(Supplier<F> fixture, BiConsumer<F, E> deliver,
+                                  Function<F, S> observe, S expected, Consumer<? super F> cleanup) {
+        Objects.requireNonNull(cleanup, "cleanup");
         Objects.requireNonNull(fixture, "fixture");
         Objects.requireNonNull(deliver, "deliver");
         Objects.requireNonNull(observe, "observe");
@@ -74,26 +107,29 @@ public final class Replay<E> {
         var results = new ArrayList<Report.Result<S>>();
         for (var schedule : schedules()) {
             F target = Objects.requireNonNull(fixture.get(), "fixture returned null");
-            int completed = 0;
-            RuntimeException failure = null;
-            for (int position : schedule.order()) {
-                E event = events.get(position - 1);
-                try {
-                    deliver.accept(target, event);
-                } catch (RuntimeException ex) {
-                    failure = ex;
-                    break;
-                }
-                completed++;
-            }
-            if (failure != null) {
-                results.add(new Report.Result<>(schedule.name(), schedule.order(), null, completed + 1, failure));
-            } else {
-                S actual = Objects.requireNonNull(observe.apply(target), "snapshot returned null");
-                results.add(new Report.Result<>(schedule.name(), schedule.order(), actual, 0, null));
+            try {
+                results.add(run(schedule, target, deliver, observe));
+            } finally {
+                cleanup.accept(target);
             }
         }
         return new Report<>(expected, results);
+    }
+
+    private <F, S> Report.Result<S> run(Schedule schedule, F target, BiConsumer<F, E> deliver,
+                                        Function<F, S> observe) {
+        int step = 0;
+        for (int position : schedule.order()) {
+            E event = events.get(position - 1);
+            step++;
+            try {
+                deliver.accept(target, event);
+            } catch (RuntimeException failure) {
+                return new Report.Result<>(schedule.name(), schedule.order(), null, step, failure);
+            }
+        }
+        S actual = Objects.requireNonNull(observe.apply(target), "snapshot returned null");
+        return new Report.Result<>(schedule.name(), schedule.order(), actual, 0, null);
     }
 
     private record Schedule(String name, List<Integer> order) {}
@@ -119,6 +155,13 @@ public final class Replay<E> {
             var twice = new ArrayList<>(base);
             twice.addAll(base);
             plans.add(new Schedule("Replay entire batch", twice));
+        }
+        if (batchRetries) {
+            for (int start = 1; start < size - 1; start++) {
+                var order = new ArrayList<>(base);
+                order.addAll(base.subList(start, size));
+                plans.add(new Schedule("Retry batch from #" + (start + 1), order));
+            }
         }
         if (reorder) {
             for (int i = 1; i < size; i++) {

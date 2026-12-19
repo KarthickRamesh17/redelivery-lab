@@ -29,5 +29,8 @@ jobs:
       - name: Verify Maven packaging
         if: runner.os == 'Linux'
         run: |
-          mvn -B -ntp verify
+          mvn -B -ntp install
           java -jar target/redelivery-lab.jar --check guarded
+      - name: Verify Spring Kafka integration
+        if: runner.os == 'Linux'
+        run: mvn -B -ntp -f spring-kafka/pom.xml verify

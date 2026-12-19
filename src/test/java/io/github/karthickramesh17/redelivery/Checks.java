@@ -24,6 +24,44 @@ public final class Checks {
                 equal(List.of(List.of(1, 2), List.of(1, 1, 2), List.of(1, 2, 1),
                         List.of(1, 2, 2), List.of(1, 2, 1, 2), List.of(2, 1)), orders(2, true)));
         test("every size preserves first deliveries and covers all duplicate positions", Checks::coverage);
+        test("partial checkpoints retry just the remaining batch", () -> {
+            var plan = Replay.of(List.of(1, 2, 3, 4));
+            var retries = plan.withBatchRetries();
+            var orders = observe(retries).results().stream().map(Report.Result::order).toList();
+            equal(14, orders.size());
+            equal(List.of(1, 2, 3, 4, 2, 3, 4), orders.get(12));
+            equal(List.of(1, 2, 3, 4, 3, 4), orders.get(13));
+            equal(12, observe(plan).results().size());
+            equal(18, observe(retries.withReordering()).results().size());
+            equal(observe(retries.withReordering()), observe(plan.withReordering().withBatchRetries()));
+            for (int size = 1; size <= Replay.MAX_EVENTS; size++) {
+                var input = IntStream.rangeClosed(1, size).boxed().toList();
+                var all = observe(Replay.of(input).withBatchRetries().withReordering()).results();
+                equal(all.size(), new HashSet<>(all.stream().map(Report.Result::order).toList()).size());
+            }
+        });
+        test("cleanup follows the snapshot and also runs when delivery fails", () -> {
+            var cleaned = new ArrayList<Integer>();
+            var report = Replay.of(List.of(1)).check(ArrayList<Integer>::new, (fixture, event) -> {
+                fixture.add(event);
+                if (fixture.size() > 1) throw new IllegalStateException("repeat");
+            }, List::copyOf, List.of(1), fixture -> {
+                cleaned.add(fixture.size());
+                fixture.clear();
+            });
+            equal(List.of(1), report.results().getFirst().actual());
+            equal(1L, report.failures());
+            equal(List.of(1, 2), cleaned);
+        });
+        test("observation errors clean up and cleanup errors stop replay", () -> {
+            var cleanup = new ArrayList<Object>();
+            var plan = Replay.of(List.of(1));
+            expect(AssertionError.class, () -> plan.check(Object::new, (f, e) -> {},
+                    f -> { throw new AssertionError(); }, 1, cleanup::add));
+            equal(1, cleanup.size());
+            expect(IllegalStateException.class, () -> plan.check(Object::new, (f, e) -> {}, f -> 1, 1,
+                    f -> { throw new IllegalStateException("rollback failed"); }));
+        });
         test("ordering is opt-in and does not mutate the plan", () -> {
             var plan = Replay.of(List.of(1, 2, 3));
             equal(11, observe(plan.withReordering()).results().size());

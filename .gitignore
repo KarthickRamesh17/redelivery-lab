@@ -1,5 +1,5 @@
 /build/
-/target/
+target/
 /out/
 *.class
 *.jar
@@ -8,3 +8,7 @@
 *.iml
 .vscode/
 .DS_Store
+
+# Local demo database
+*.mv.db
+*.trace.db
