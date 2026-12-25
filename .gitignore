@@ -12,3 +12,7 @@ target/
 # Local demo database
 *.mv.db
 *.trace.db
+
+# Standalone web simulator
+*.sqlite
+*.sqlite-*

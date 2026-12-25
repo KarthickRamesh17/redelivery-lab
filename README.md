@@ -6,10 +6,15 @@ Redelivery Lab runs a short list of events through a Java handler in different d
 
 Java 21 · Dependency-free core · [Spring Boot + Kafka](spring-kafka/) · [MIT](LICENSE)
 
+**[Try the live simulator](https://redelivery-lab.upbeatsparrow16.chatgpt.site/)** · [Shared runs](https://redelivery-lab.upbeatsparrow16.chatgpt.site/#history) · [Self-host with SQLite](web/)
+
+Choose **Duplicate bolt shipment** and select **Run replay**. Counting the shipment twice leaves 21 bolts. Deduplicating by SKU and movement ID leaves the expected 9. Open an event to inspect the intermediate balances.
+
 ## Pick a starting point
 
 | What you want to test | Start here |
 | --- | --- |
+| Browser simulation of the two Java examples | [Open the demo](https://redelivery-lab.upbeatsparrow16.chatgpt.site/) or [run locally](web/) |
 | A synchronous Java handler, without Maven or a broker | [Run the core demo](#run-the-demo) |
 | A Spring listener with real database writes | [Replay records in isolated transactions](spring-kafka/#test-a-spring-listener) |
 | Kafka offset commits, retries and dead-letter recovery | [Run the embedded broker tests](spring-kafka/#run-the-tests) |

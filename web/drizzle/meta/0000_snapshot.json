@@ -1,0 +1,89 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "d41c95d5-f657-43e4-8bae-45a2dcba03d5",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "replays": {
+      "name": "replays",
+      "columns": {
+        "scenario": {
+          "name": "scenario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "result": {
+          "name": "result",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "runs": {
+          "name": "runs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "saved_at": {
+          "name": "saved_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "replays_scenario_sequence_pk": {
+          "columns": [
+            "scenario",
+            "sequence"
+          ],
+          "name": "replays_scenario_sequence_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "known_scenario": {
+          "name": "known_scenario",
+          "value": "\"replays\".\"scenario\" IN ('inventory','orders')"
+        },
+        "valid_sequence": {
+          "name": "valid_sequence",
+          "value": "length(\"replays\".\"sequence\") BETWEEN 3 AND 8 AND \"replays\".\"sequence\" NOT GLOB '*[^1-4]*'"
+        },
+        "positive_runs": {
+          "name": "positive_runs",
+          "value": "\"replays\".\"runs\" > 0"
+        },
+        "result_json": {
+          "name": "result_json",
+          "value": "json_valid(\"replays\".\"result\")"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

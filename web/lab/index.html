@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111316">
+<meta name="description" content="Replay 29 event sequences and compare how inventory and order handlers respond to duplicates and late arrivals. An open-source companion to Redelivery Lab.">
+<title>Redelivery Lab · Event replay</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/lab.css">
+</head>
+<body>
+<header>
+  <div class="wrap row">
+    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34">Redelivery Lab</a>
+    <nav aria-label="Main">
+      <a id="sim-link" href="#simulator" aria-current="page"><i data-icon="activity"></i>Simulator</a>
+      <a id="history-link" href="#history"><i data-icon="history"></i>Saved runs</a>
+    </nav>
+    <div class="external">
+      <a href="https://github.com/KarthickRamesh17/redelivery-lab/tree/main/spring-kafka" target="_blank" rel="noopener noreferrer"><i data-icon="book"></i>Docs</a>
+      <a class="github" href="https://github.com/KarthickRamesh17/redelivery-lab" target="_blank" rel="noopener noreferrer"><i data-icon="github"></i>GitHub</a>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <noscript>Enable JavaScript for the simulator or run the Java examples offline from GitHub.</noscript>
+  <section id="sim" aria-labelledby="title">
+    <div class="heading">
+      <div><h1 id="title">Event replay</h1>
+      <p>See how handlers respond to duplicate and out-of-order events.</p></div>
+      <div class="switch" role="group" aria-label="Example">
+        <button data-mode="inventory" aria-pressed="true"><i data-icon="box"></i>Inventory</button>
+        <button data-mode="orders" aria-pressed="false"><i data-icon="cart"></i>Orders</button>
+      </div>
+    </div>
+    <section class="board" aria-labelledby="sequence-title">
+      <div class="toolbar">
+        <h2 id="sequence-title">Delivery sequence <span id="count"></span></h2>
+        <div class="tools">
+          <label class="picker"><i data-icon="shuffle"></i><select id="preset" aria-label="Delivery scenario"></select><i data-icon="chevron"></i></label>
+          <button class="primary" id="run"><i data-icon="play"></i><span id="run-label">Run replay</span></button>
+        </div>
+      </div>
+      <div class="timeline"><div id="trace" role="group" aria-label="Select an event to inspect it"></div></div>
+      <div class="caption"><i data-icon="info"></i><span id="explain"></span>
+        <button class="quiet" id="share"><i data-icon="link"></i><span id="copy-text">Copy link</span></button>
+      </div>
+    </section>
+    <div class="comparison"><h2 id="result-title">Handler results</h2><p id="expected"></p></div>
+    <section id="results" aria-labelledby="result-title"></section>
+    <div id="storage" aria-live="polite"></div>
+  </section>
+  <section id="history" hidden aria-labelledby="history-title">
+    <div class="heading">
+      <div><h1 id="history-title">Saved runs</h1><p>Shared results for the sample events. Repeating a sequence updates its run count.</p></div>
+      <button class="outline" id="refresh"><i data-icon="refresh"></i>Refresh</button>
+    </div>
+    <div class="filters" role="group" aria-label="Filter saved runs">
+      <button data-filter="all" aria-pressed="true">All</button>
+      <button data-filter="inventory" aria-pressed="false">Inventory</button>
+      <button data-filter="orders" aria-pressed="false">Orders</button>
+    </div>
+    <div id="records" aria-live="polite"></div>
+  </section>
+  <footer>
+    <span>Simulation based on the <a href="https://github.com/KarthickRamesh17/redelivery-lab" target="_blank" rel="noopener noreferrer">Java examples</a></span>
+    <a href="https://github.com/KarthickRamesh17/redelivery-lab/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT license</a>
+  </footer>
+</main>
+<script type="application/json" id="catalog">{{CATALOG}}</script>
+<script type="module" src="/lab.js"></script>
+</body>
+</html>

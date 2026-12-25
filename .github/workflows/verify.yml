@@ -34,6 +34,17 @@ jobs:
       - name: Verify Spring Kafka integration
         if: runner.os == 'Linux'
         run: mvn -B -ntp -f spring-kafka/pom.xml verify
+      - uses: actions/setup-node@v7
+        if: runner.os == 'Linux'
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify the web simulator and SQLite history
+        if: runner.os == 'Linux'
+        run: |
+          node --test web/test.mjs
+          java -jar build/redelivery-lab.jar --html build/order-replay.html
+          node web/verify-reports.mjs build/order-replay.html spring-kafka/inventory/target/inventory-replay.html
       - name: Save the inventory replay comparison
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v7
